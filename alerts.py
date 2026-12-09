@@ -489,6 +489,23 @@ def _trend_change(prev: str | None, cur: str | None) -> str | None:
     return cur
 
 
+def _lvl(value: float | None) -> str:
+    """Цена/EMA в тексте оповещения: «—», если значения нет."""
+    return "—" if value is None else f"{value:g}"
+
+
+def _trend_msg(tk: str, trend: str, price: float | None,
+               ema7: float | None, ema14: float | None,
+               ema100: float | None) -> str:
+    """Текст оповещения о смене тренда (чистая функция):
+    подписываем текущую цену и значения EMA 7/14/100, по которым
+    тренд и определён."""
+    arrow = "📈 ▲ вверх" if trend == "up" else "📉 ▼ вниз"
+    return (f"<b>{tk}</b>: тренд сменился — {arrow} "
+            f"(цена {_lvl(price)}; EMA7 {_lvl(ema7)} · "
+            f"EMA14 {_lvl(ema14)} · EMA100 {_lvl(ema100)})")
+
+
 def _trend_loop() -> None:
     import pandas as pd
     from t_tech.invest.schemas import CandleInterval
@@ -508,20 +525,16 @@ def _trend_loop() -> None:
                 closes = [mb._to_float(x.close) for x in r.candles]
                 if len(closes) < 100:
                     continue  # EMA100 не прогрета
-                cur = build_trend_item(tk, pd.DataFrame({"close": closes})).trend
+                cur = build_trend_item(tk, pd.DataFrame({"close": closes}))
                 prev = _last_trend.get(tk)
-                _last_trend[tk] = cur
-                new = _trend_change(prev, cur)
+                _last_trend[tk] = cur.trend
+                new = _trend_change(prev, cur.trend)
                 if not new:
                     continue
-                if new == "up":
-                    arrow = "📈 ▲ вверх"
-                else:
-                    arrow = "📉 ▼ вниз"
                 enqueue(
                     "trend",
-                    f"<b>{tk}</b>: тренд сменился — {arrow} "
-                    f"(EMA 7/14/100)",
+                    _trend_msg(tk, new, cur.price, cur.ema7, cur.ema14,
+                               cur.ema100),
                     f"trend:{tk}", TREND_COOLDOWN)
             except Exception as e:
                 log.warning("alerts %s: тренд: %s: %s", tk, type(e).__name__, e)

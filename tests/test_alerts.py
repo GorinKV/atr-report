@@ -268,3 +268,16 @@ class TestTrendChange:
         assert alerts._trend_change("up", "up") is None
         assert alerts._trend_change(None, "up") is None   # первое наблюдение
         assert alerts._trend_change("up", "") is None     # «тренда нет»
+
+    def test_msg_has_price_and_ema(self):
+        msg = alerts._trend_msg("SBER", "up", 312.5, 310.2, 309.8, 305.44)
+        assert "цена 312.5" in msg
+        assert "EMA7 310.2" in msg
+        assert "EMA14 309.8" in msg
+        assert "EMA100 305.44" in msg
+        assert "вверх" in msg
+
+    def test_msg_down_and_missing_levels(self):
+        msg = alerts._trend_msg("SBER", "down", None, None, None, None)
+        assert "вниз" in msg
+        assert "—" in msg
